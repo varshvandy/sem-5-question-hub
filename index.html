@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Software Engineering — ExamQ Hub</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">ExamQ Hub</div>
+    <nav class="nav">
+      <a href="software.html">Software</a>
+      <a href="dbms.html">DBMS</a>
+      <a href="crypto.html">Cryptography</a>
+      <a href="ai.html">AI</a>
+      <a href="value.html">Value Education</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Software Engineering — Upload Questions</h2>
+
+      <div class="upload-row">
+        <div class="form-col">
+          <label for="marks">Marks</label>
+          <select id="marks">
+            <option value="1">1 Mark</option>
+            <option value="5">5 Marks</option>
+            <option value="10">10 Marks</option>
+          </select>
+
+          <div style="margin-top:10px" class="inline">
+            <input type="checkbox" id="bulkToggle">
+            <label for="bulkToggle">Bulk upload (paste multiple lines)</label>
+          </div>
+
+          <div id="singleArea" style="margin-top:10px">
+            <label for="question">Single question</label>
+            <textarea id="question" rows="4" placeholder="Type single question"></textarea>
+          </div>
+
+          <div id="bulkArea" style="display:none;margin-top:10px">
+            <label for="bulkQuestions">Bulk questions (one per line)</label>
+            <textarea id="bulkQuestions" rows="8" placeholder="1) Define ...&#10;2) Explain ... or paste each on a new line"></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button id="addBtn" class="btn primary">Upload</button>
+            <button id="clearBtn" class="btn ghost">Clear Inputs</button>
+            <button id="clearAllBtn" class="btn warn">Clear All Questions</button>
+          </div>
+
+          <div class="controls">
+            <button id="downloadBtn" class="btn primary">Download PDF (This Subject)</button>
+            <div class="hint">Marks chosen apply to all uploaded items in this operation.</div>
+          </div>
+        </div>
+
+        <div style="flex:1" class="form-col">
+          <div class="card">
+            <h3>Notes</h3>
+            <div class="hint">Use bulk for many questions. Serial numbers auto-increment. Questions persist in your browser.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>All Software Engineering Questions</h2>
+      <div id="qList" class="q-list"></div>
+    </section>
+  </main>
+
+  <script>
+    // key for this subject
+    const STORAGE_KEY = 'examq_software';
+    // helper to parse lines by removing numbering
+    function sanitizeLine(line){
+      return line.replace(/^\s*\d+\s*[\)\.\-\:]*\s*/,'').trim();
+    }
+
+    // load existing
+    let questions = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+    const qListEl = document.getElementById('qList');
+    const marksEl = document.getElementById('marks');
+    const bulkToggle = document.getElementById('bulkToggle');
+    const singleArea = document.getElementById('singleArea');
+    const bulkArea = document.getElementById('bulkArea');
+
+    function renderList(){
+      qListEl.innerHTML = '';
+      // show in order (1..n) newest at bottom — user asked serial numbers 1,2,3 automatically: we'll show 1..n top to bottom
+      questions.forEach((q, idx) => {
+        const div = document.createElement('div'); div.className='q-item';
+        const head = document.createElement('div'); head.className='q-head';
+        head.innerHTML = `<div class="q-num">${idx+1}</div><div style="font-weight:700">${q.marks}M</div>`;
+        const text = document.createElement('div'); text.className='q-text'; text.textContent = q.text;
+        const meta = document.createElement('div'); meta.className='q-meta'; meta.textContent = q.addedAt;
+        const actions = document.createElement('div'); actions.className='q-actions';
+        const del = document.createElement('button'); del.className='btn tiny warn'; del.textContent='Delete';
+        del.onclick = ()=>{ if(!confirm('Delete this question?')) return; questions.splice(idx,1); saveAndRender(); };
+        actions.appendChild(del);
+        div.appendChild(actions); div.appendChild(head); div.appendChild(text); div.appendChild(meta);
+        qListEl.appendChild(div);
+      });
+    }
+
+    function saveAndRender(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(questions)); renderList(); }
+
+    // initialize
+    renderList();
+
+    bulkToggle.addEventListener('change', ()=> {
+      if(bulkToggle.checked){ singleArea.style.display='none'; bulkArea.style.display='block'; }
+      else{ singleArea.style.display='block'; bulkArea.style.display='none'; }
+    });
+
+    document.getElementById('addBtn').addEventListener('click', ()=>{
+      const marks = marksEl.value;
+      if(bulkToggle.checked){
+        const raw = document.getElementById('bulkQuestions').value.trim();
+        if(!raw){ alert('Paste questions first'); return; }
+        const lines = raw.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>0);
+        lines.forEach(line => {
+          const text = sanitizeLine(line);
+          if(text) questions.push({text, marks, addedAt: new Date().toLocaleString()});
+        });
+        document.getElementById('bulkQuestions').value='';
+      } else {
+        const single = document.getElementById('question').value.trim();
+        if(!single){ alert('Type a question'); return; }
+        questions.push({text: single, marks, addedAt: new Date().toLocaleString()});
+        document.getElementById('question').value='';
+      }
+      saveAndRender();
+      // scroll to bottom so the newest (last) is visible
+      setTimeout(()=> window.scrollTo({top:document.body.scrollHeight, behavior:'smooth'}),100);
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', ()=>{
+      document.getElementById('question').value=''; document.getElementById('bulkQuestions').value='';
+    });
+
+    document.getElementById('clearAllBtn').addEventListener('click', ()=>{
+      if(!confirm('Delete ALL questions for Software Engineering?')) return;
+      questions = []; saveAndRender();
+    });
+
+    // download only this subject as print-friendly PDF (open print window)
+    document.getElementById('downloadBtn').addEventListener('click', ()=>{
+      if(questions.length===0){ alert('No questions to download.'); return; }
+      // create printable HTML
+      let html = `<html><head><title>Software Engineering Questions</title><style>body{font-family:Arial,Helvetica,sans-serif;padding:20px}h1{color:#1d6df3}ol{font-size:16px}</style></head><body><h1>Software Engineering — Questions</h1><ol>`;
+      questions.forEach(q => {
+        html += `<li>[${q.marks}M] ${escapeHtml(q.text)}</li>`;
+      });
+      html += `</ol></body></html>`;
+      const w = window.open('', '_blank');
+      w.document.write(html);
+      w.document.close();
+      // small delay, then call print
+      setTimeout(()=>{ w.focus(); w.print(); }, 300);
+    });
+
+    function escapeHtml(s){ return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+  </script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Database Management System — ExamQ Hub</title>
+  <link rel="stylesheet" href="styles.css"/>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">ExamQ Hub</div>
+    <nav class="nav">
+      <a href="software.html">Software</a>
+      <a href="dbms.html">DBMS</a>
+      <a href="crypto.html">Cryptography</a>
+      <a href="ai.html">AI</a>
+      <a href="value.html">Value Education</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Database Management System Upload Questions</h2>
+
+      <div class="upload-row">
+        <div class="form-col">
+          <label for="unitSelect">Upload To Unit</label>
+          <select id="unitSelect">
+            <option value="unit1">Unit 1</option>
+            <option value="unit2">Unit 2</option>
+            <option value="unit3">Unit 3</option>
+            <option value="unit4">Unit 4</option>
+            <option value="unit5">Unit 5</option>
+          </select>
+
+          <label for="marks">Marks</label>
+          <select id="marks">
+            <option value="1">1 Mark</option>
+            <option value="5">5 Marks</option>
+            <option value="10">10 Marks</option>
+          </select>
+
+          <div style="margin-top:10px" class="inline">
+            <input type="checkbox" id="bulkToggle">
+            <label for="bulkToggle">Bulk upload (paste multiple lines)</label>
+          </div>
+
+          <div id="singleArea" style="margin-top:10px">
+            <label for="question">Single question</label>
+            <textarea id="question" rows="4" placeholder="Type single question"></textarea>
+          </div>
+
+          <div id="bulkArea" style="display:none;margin-top:10px">
+            <label for="bulkQuestions">Bulk questions (one per line)</label>
+            <textarea id="bulkQuestions" rows="8" placeholder="1) Define ...&#10;2) Explain ... or paste each on a new line"></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button id="addBtn" class="btn primary">Upload to Unit</button>
+            <button id="clearBtn" class="btn ghost">Clear Inputs</button>
+            <button id="clearAllBtn" class="btn warn">Clear All Questions (This Subject)</button>
+          </div>
+
+          <div class="unit-row" style="margin-top:12px">
+            <label for="downloadSelect">Download</label>
+            <select id="downloadSelect">
+              <option value="unit1">Unit 1</option>
+              <option value="unit2">Unit 2</option>
+              <option value="unit3">Unit 3</option>
+              <option value="unit4">Unit 4</option>
+              <option value="unit5">Unit 5</option>
+              <option value="all">All Units</option>
+            </select>
+            <button id="downloadBtn" class="btn primary">Download PDF</button>
+          </div>
+        </div>
+
+        <div style="flex:1" class="form-col">
+          <div class="card">
+            <h3>Notes</h3>
+            <div class="hint">All units are shown below. Choose a unit above to upload. Each unit has its own serials starting at 1. Bulk paste numbering is removed.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Unit 1 Questions</h2>
+      <div id="list-unit1" class="q-list"></div>
+
+      <h2 style="margin-top:18px">Unit 2 Questions</h2>
+      <div id="list-unit2" class="q-list"></div>
+
+      <h2 style="margin-top:18px">Unit 3 Questions</h2>
+      <div id="list-unit3" class="q-list"></div>
+
+      <h2 style="margin-top:18px">Unit 4 Questions</h2>
+      <div id="list-unit4" class="q-list"></div>
+
+      <h2 style="margin-top:18px">Unit 5 Questions</h2>
+      <div id="list-unit5" class="q-list"></div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'examq_dbms_units_v2';
+    function initEmptyData(){ return { unit1: [], unit2: [], unit3: [], unit4: [], unit5: [] }; }
+    let data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (!data){ data = initEmptyData(); localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+    function sanitizeLine(line){ return line.replace(/^\s*\d+\s*[\)\.\-\:]*\s*/, '').trim(); }
+    function saveData(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+    function renderUnit(unitKey){
+      const container = document.getElementById('list-' + unitKey);
+      container.innerHTML = '';
+      const arr = data[unitKey] || [];
+      arr.forEach((q, idx) => {
+        const div = document.createElement('div'); div.className = 'q-item';
+        const head = document.createElement('div'); head.className = 'q-head';
+        head.innerHTML = `<div class="q-num">${idx+1}</div><div style="font-weight:700">${q.marks}M</div>`;
+        const text = document.createElement('div'); text.className = 'q-text'; text.textContent = q.text;
+        const meta = document.createElement('div'); meta.className = 'q-meta'; meta.textContent = q.addedAt;
+        const actions = document.createElement('div'); actions.className = 'q-actions';
+        const del = document.createElement('button'); del.className = 'btn tiny warn'; del.textContent = 'Delete';
+        del.onclick = () => { if(!confirm('Delete this question?')) return; data[unitKey].splice(idx,1); saveData(); renderUnit(unitKey); };
+        actions.appendChild(del);
+        div.appendChild(actions); div.appendChild(head); div.appendChild(text); div.appendChild(meta);
+        container.appendChild(div);
+      });
+    }
+
+    function renderAll(){ renderUnit('unit1'); renderUnit('unit2'); renderUnit('unit3'); renderUnit('unit4'); renderUnit('unit5'); }
+    renderAll();
+
+    const bulkToggle = document.getElementById('bulkToggle');
+    const singleArea = document.getElementById('singleArea');
+    const bulkArea = document.getElementById('bulkArea');
+
+    bulkToggle.addEventListener('change', ()=> {
+      if (bulkToggle.checked){ singleArea.style.display='none'; bulkArea.style.display='block'; }
+      else { singleArea.style.display='block'; bulkArea.style.display='none'; }
+    });
+
+    document.getElementById('addBtn').addEventListener('click', ()=>{
+      const toUnit = document.getElementById('unitSelect').value;
+      const marks = document.getElementById('marks').value;
+      if (bulkToggle.checked){
+        const raw = document.getElementById('bulkQuestions').value.trim();
+        if (!raw){ alert('Please paste questions in Bulk area.'); return; }
+        const lines = raw.split(/\r?\n/).map(l=>l.trim()).filter(l=>l.length>0);
+        lines.forEach(line => { const text = sanitizeLine(line); if (text) data[toUnit].push({text,marks,addedAt:new Date().toLocaleString()}); });
+        document.getElementById('bulkQuestions').value = '';
+      } else {
+        const single = document.getElementById('question').value.trim();
+        if (!single){ alert('Type a question'); return; }
+        data[toUnit].push({text: single, marks, addedAt: new Date().toLocaleString()});
+        document.getElementById('question').value = '';
+      }
+      saveData();
+      renderUnit(toUnit);
+      setTimeout(()=>{ const el = document.getElementById('list-' + toUnit); if(el) el.scrollIntoView({behavior:'smooth', block:'start'}); }, 120);
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', ()=> {
+      document.getElementById('question').value=''; document.getElementById('bulkQuestions').value='';
+    });
+
+    document.getElementById('clearAllBtn').addEventListener('click', ()=> {
+      if(!confirm('Delete ALL questions for DBMS?')) return;
+      data = initEmptyData(); saveData(); renderAll();
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', ()=> {
+      const choice = document.getElementById('downloadSelect').value;
+      if (choice === 'all'){
+        const any = ['unit1','unit2','unit3','unit4','unit5'].some(u => (data[u]||[]).length>0);
+        if(!any){ alert('No questions to download.'); return; }
+        openPrintWindowAll();
+      } else {
+        const arr = data[choice] || [];
+        if(!arr || arr.length===0){ alert('No questions in selected unit.'); return; }
+        const title = choice === 'unit1' ? 'Unit 1' : choice === 'unit2' ? 'Unit 2' : choice === 'unit3' ? 'Unit 3' : choice === 'unit4' ? 'Unit 4' : 'Unit 5';
+        openPrintWindowUnit(title, arr);
+      }
+    });
+
+    function openPrintWindowUnit(unitLabel, arr){
+      let html = `<html><head><title>${escapeHtml(unitLabel)} DBMS Questions</title>`;
+      html += `<style>body{font-family:Arial,Helvetica,sans-serif;padding:20px}h1{color:#1d6df3}ol{font-size:16px}</style></head><body>`;
+      html += `<h1>Database Management System ${escapeHtml(unitLabel)} Questions</h1><ol>`;
+      arr.forEach(q => html += `<li>[${q.marks}M] ${escapeHtml(q.text)}</li>`);
+      html += `</ol></body></html>`;
+      const w = window.open('','_blank'); w.document.write(html); w.document.close();
+      setTimeout(()=>{ w.focus(); w.print(); }, 300);
+    }
+
+    function openPrintWindowAll(){
+      let html = `<html><head><title>DBMS All Units</title>`;
+      html += `<style>body{font-family:Arial,Helvetica,sans-serif;padding:18px}h1{color:#1d6df3}h2{margin-top:18px}ol{font-size:15px}</style></head><body>`;
+      html += `<h1>Database Management System All Units</h1>`;
+      ['unit1','unit2','unit3','unit4','unit5'].forEach(u => {
+        const arr = data[u] || []; if(!arr || arr.length===0) return;
+        const label = u === 'unit1' ? 'Unit 1' : u === 'unit2' ? 'Unit 2' : u === 'unit3' ? 'Unit 3' : u === 'unit4' ? 'Unit 4' : 'Unit 5';
+        html += `<h2>${escapeHtml(label)}</h2><ol>`; arr.forEach(q => html += `<li>[${q.marks}M] ${escapeHtml(q.text)}</li>`); html += `</ol>`;
+      });
+      html += `</body></html>`;
+      const w = window.open('','_blank'); w.document.write(html); w.document.close();
+      setTimeout(()=>{ w.focus(); w.print(); }, 300);
+    }
+
+    function escapeHtml(s){ return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+  </script>
+</body>
+</html>
